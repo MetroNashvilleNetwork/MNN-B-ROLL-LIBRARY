@@ -263,7 +263,13 @@ def _scan_looks_complete(seen: int, indexed: int) -> bool:
     if indexed <= 0 or seen >= indexed:
         return True
     missing = indexed - seen
-    if missing <= 25:
+    # A small absolute loss is normal housekeeping, but only when the scan
+    # still saw most of the library. Without the share test this branch
+    # deleted 23 of 26 clips from a partial OneDrive listing, and — worse —
+    # a library already emptied once could never be protected again, because
+    # "missing" stays under the threshold forever and every restart re-wiped
+    # it. The share test is what makes recovery possible.
+    if missing <= 25 and seen >= indexed * 0.5:
         return True
     return seen >= int(indexed * 0.8)
 

@@ -90,3 +90,30 @@ class IndexSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- Regression: a partial listing must not empty a small library ----------
+# Shipped guard returned "safe to delete" whenever 25 or fewer rows were
+# missing, before any proportional check. A 26-clip library that OneDrive
+# listed as 3 therefore lost 23 clips. Worse, once a library had been wiped
+# down small, "missing" stayed under the threshold forever, so every later
+# scan re-wiped it and the library could never recover.
+
+import pytest
+from broll_search.indexer import _scan_looks_complete
+
+
+@pytest.mark.parametrize(
+    "seen,indexed,should_prune,why",
+    [
+        (1975, 2000, True,  "25 genuinely deleted from a big library"),
+        (25,   26,   True,  "one clip genuinely deleted"),
+        (2,    4,    True,  "tiny library, half seen, still plausible"),
+        (5,    2000, False, "OneDrive showed almost nothing, big library"),
+        (3,    26,   False, "OneDrive showed almost nothing, small library"),
+        (5,    30,   False, "partial listing, medium library"),
+        (0,    3,    False, "already-wiped library must be able to recover"),
+    ],
+)
+def test_scan_completeness_gate(seen, indexed, should_prune, why):
+    assert _scan_looks_complete(seen, indexed) is should_prune, why
