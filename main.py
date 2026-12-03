@@ -164,12 +164,36 @@ def _check_drive(config) -> bool:
     return True
 
 
+def web_launch_plan(drive_usable: bool, index_exists: bool) -> tuple[bool, bool]:
+    """Return ``(start_server, reindex)``.
+
+    The gallery reads the saved index, so it can open when OneDrive or the
+    archive share is offline. A re-index only runs when a footage path
+    actually responds, so a dead drive cannot wipe the catalog.
+    """
+    if drive_usable:
+        return True, True
+    if index_exists:
+        return True, False
+    return False, False
+
+
 def _cmd_launch_web(args: argparse.Namespace) -> int:
     config = _load_or_explain(args)
     if config is None:
         return 1
-    if not _check_drive(config):
+    report = validate_config(config)
+    start, reindex = web_launch_plan(report.any_usable, config.database_abspath.exists())
+    if not start:
+        print(format_report(report))
+        print("\nThe footage drive is not reachable and there is no index yet. "
+              "Indexing cannot run until the drive is back.", file=sys.stderr)
         return 2
+    if not report.any_usable:
+        print(format_report(report))
+        print("\nThe footage drive is not reachable. Opening the gallery from "
+              "the saved index. New clips wait until the drive responds.",
+              file=sys.stderr)
     try:
         from broll_search.web.app import run_web
     except ImportError as exc:
@@ -179,7 +203,7 @@ def _cmd_launch_web(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 1
     return run_web(config, share=args.share, port=args.port,
-                   open_browser=not args.no_browser)
+                   open_browser=not args.no_browser, index_if_due=reindex)
 
 
 def _cmd_launch_desktop(args: argparse.Namespace) -> int:

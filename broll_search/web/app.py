@@ -691,7 +691,7 @@ def _lan_ip() -> Optional[str]:
 
 
 def run_web(config: Config, *, share: bool = False, port: Optional[int] = None,
-            open_browser: bool = True) -> int:
+            open_browser: bool = True, index_if_due: bool = True) -> int:
     """Start the local gallery server (and open a browser tab).
 
     share=False  -> bind localhost only (just this computer).
@@ -702,7 +702,7 @@ def run_web(config: Config, *, share: bool = False, port: Optional[int] = None,
     host = "0.0.0.0" if share else "127.0.0.1"
     app = create_app(config)
 
-    if scheduler.is_index_due(config):
+    if index_if_due and scheduler.is_index_due(config):
         def _index_then_warm() -> None:
             try:
                 indexer.run_index(config)

@@ -254,6 +254,20 @@ def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts).isoformat(timespec="seconds")
 
 
+def _scan_looks_complete(seen: int, indexed: int) -> bool:
+    """True when it is safe to delete index rows the walk did not see.
+
+    A small number of deletions is normal. A scan that finds only a fraction
+    of a large library is an incomplete OneDrive listing, not a mass delete.
+    """
+    if indexed <= 0 or seen >= indexed:
+        return True
+    missing = indexed - seen
+    if missing <= 25:
+        return True
+    return seen >= int(indexed * 0.8)
+
+
 def run_index(
     config: Config,
     *,
@@ -401,11 +415,21 @@ def run_index(
             con.commit()
 
             # Remove rows for files that no longer exist under this root.
-            stale = db.all_paths_for_root(con, root_str) - seen
-            if stale:
+            # A OneDrive folder often lists only the files that are already
+            # downloaded. Deleting everything the walk did not see would empty
+            # the library. Skip that when the scan is much smaller than the
+            # index already has.
+            indexed = db.all_paths_for_root(con, root_str)
+            stale = indexed - seen
+            if stale and _scan_looks_complete(len(seen), len(indexed)):
                 db.delete_paths(con, stale)
                 result.removed += len(stale)
                 con.commit()
+            elif stale:
+                _log(
+                    f"  Scan saw {len(seen)} of {len(indexed)} indexed clips under {root}. "
+                    f"Left {len(stale)} rows in place so a partial listing cannot empty the library."
+                )
 
         result.finished_at = datetime.now().isoformat(timespec="seconds")
         db.set_meta(con, "last_index_completed_at", result.finished_at)
