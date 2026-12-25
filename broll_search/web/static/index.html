@@ -1,11 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mnn-theme-app-key="autobroll">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MNN B-Roll Library</title>
   <link rel="icon" type="image/svg+xml" href="static/logo.svg" />
-  <link rel="stylesheet" href="static/style.css?v=5" />
+  <script>
+    // Dark unless this person chose light, the same setting as the Portal. Runs before anything
+    // draws. Job Management passes its look in the address, and says when it changes.
+    (function () {
+      var root = document.documentElement, pick = null;
+      function show(theme) { root.dataset.theme = theme; root.classList.toggle('dark-mode', theme === 'dark'); }
+      try { pick = localStorage.getItem('mnn-theme-preference'); } catch (e) { /* storage blocked */ }
+      var asked = new URLSearchParams(location.search).get('mnnTheme');
+      if (asked === 'dark' || asked === 'light') pick = asked;
+      show(pick === 'light' ? 'light' : 'dark');
+      window.addEventListener('message', function (event) {
+        var data = event.data || {};
+        if (event.source !== window.parent || data.type !== 'MNN_THEME_SYNC' || (data.theme !== 'dark' && data.theme !== 'light')) return;
+        show(data.theme);
+        window.parent.postMessage({ type: 'MNN_THEME_ACK', version: data.version, status: 'applied', appKey: 'autobroll', theme: data.theme }, '*');
+      });
+    })();
+  </script>
+  <link rel="stylesheet" href="static/portal-look.css?v=1" />
+  <link rel="stylesheet" href="static/style.css?v=6" />
 </head>
 <body>
   <!-- Sticky toolbar -->
@@ -38,21 +57,14 @@
 
   <!-- Hero -->
   <header id="top" class="hero">
-    <div class="hero-aurora" aria-hidden="true">
-      <span class="blob b1"></span><span class="blob b2"></span>
-      <span class="blob b3"></span><span class="blob b4"></span>
-    </div>
-    <div class="hero-noise" aria-hidden="true"></div>
-    <div class="hero-scrim"></div>
     <div class="hero-content">
       <a class="hero-brand" data-home href="#top">
         <img src="static/logo.svg" alt="MNN" class="hero-logo" />
         <div class="hero-brand-text">
-          <span class="hero-kicker">Metro Nashville Network</span>
           <h1 class="hero-title">B-Roll Library</h1>
+          <p class="hero-tag">Browse, preview, and grab the footage you need — your entire b-roll archive, searchable.</p>
         </div>
       </a>
-      <p class="hero-tag">Browse, preview, and grab the footage you need — your entire b-roll archive, searchable.</p>
       <div class="hero-searchwrap">
         <svg class="hero-search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -114,7 +126,7 @@
     <div class="drawer-backdrop" data-drawer-close></div>
     <div class="drawer-panel">
       <div class="drawer-head">
-        <h3>★ Project Collection <span id="drawerCount" class="muted"></span></h3>
+        <h3>★ Project collection <span id="drawerCount" class="muted"></span></h3>
         <button class="modal-close" data-drawer-close title="Close">✕</button>
       </div>
       <div class="drawer-actions">
